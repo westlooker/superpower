@@ -1,0 +1,70 @@
+SPCompat / superpower 发布包（2026-12-19）
+================================================
+
+一、包内文件
+  superpower_inject.exe   常驻伴生注入器（原生编译单文件 exe，无 Python 依赖；先启动后每 0.5 秒轮询，发现游戏进程即注入同目录 superpower.dll；单实例互斥；参数 --once / --interval N / pid；已 UPX 加壳）
+  superpower_stop.exe     关闭伴生：原生编译，无窗口；双击即结束所有 superpower_inject.exe（结果写 superpower_inject.log 的 [stop] 行）；--all 同时结束旧 superpower.exe；已 UPX 加壳
+  superpower.dll          异步 demand 版 DLL（施法通道 + 单位枚举 + LOS；内部版本 spcompat54：不再向 Lua 注册任何 DLL 侧 lua_CFunction（彻底规避 134 Invalid function pointer）；Lua 只写 SP_REQ_OP/SP_REQ_A/SP_REQ_B/SP_REQ_SEQ 入队，游戏窗口线程（WndProc）在下一个 WM_APP+1 滴答中执行所问的那一个操作并写 SP_RES + SP_RES_SEQ；空闲时只读一个序号，不做引擎调用、不扫描、不解包；已 strip 符号并 UPX 加壳；LOS 1 次射线 / 属性 3 次引擎调用，结果按 GUID 缓存 100~180ms（带 0~60ms 随机抖动）；消息滴答：有请求时 12ms 一档，空闲 50ms 一档
+  SPCompat/               插件目录（Lua 侧接口，含接口自测脚本 SPCompatTest.lua）
+     SPCompat.toc
+     SpellDBC.lua
+     Compat.lua
+     SPPosition.lua
+     SPUnit.lua
+     SelfTest.lua
+     SPCompatTest.lua
+  说明文档/
+     SPCompat接口清单.docx              三列清单（接口名称 / 作用 / 返回值），98 条
+     SPCompat恒为接口清单.docx           恒为占位接口及处理结果
+     SPCompat单位枚举与LOS视野遮蔽交付说明_修订版.docx
+     使用说明.txt（本文件）
+
+  MD5  superpower.dll        = 2d9b45e3595426674fdb7176fb99a1ad
+  MD5  superpower_inject.exe = e4769c3a3880c1f2db57a4eb08ea5a14
+  MD5  superpower_stop.exe   = 3ddcb51ed59f448ae8be1756a6cd3ab9
+
+二、安装
+  1) SPCompat 整个文件夹复制到：<客户端>/_classic_era_/Interface/AddOns/SPCompat
+     （若已有旧版，覆盖 .lua 和 .toc 即可；.bak-* 备份文件可删）
+  2) superpower.dll、superpower_inject.exe、superpower_stop.exe 放在 <客户端>/_classic_era_/ 目录下（与 WowClassic.exe 同级）。
+     注入器优先用自身同目录的 superpower.dll；找不到时再找游戏目录。
+
+三、使用步骤（每次游戏新进程只需注入一次）
+  1) 先双击 superpower_inject.exe —— 常驻伴生，无窗口，后台每 0.5 秒轮询一次游戏窗口/进程。
+     它会一直挂着；游戏还没开也没关系，开了会自动注入。
+     运行日志写在 exe 同目录的 superpower_inject.log（DLL 自身的日志在 %TEMP%\superpower.log）。
+  2) 启动游戏。伴生检测到 WowClassic 窗口后，把同目录的 superpower.dll 注入进去，日志出现
+     "pid=xxxx injected ..." 与 "[dll] ... wnd hooked" 即成功。
+     每次游戏新进程只注入一次；游戏退出后伴生自动复位，下次再开游戏会自动再注入。
+     同一进程只能注入一次；改版/换 DLL 必须重启游戏（和伴生）。
+  3) 回到游戏执行 /reload（或重新登录）。
+  4) 接口自测：SPCompatTest.lua 检测到 DLL 就绪后 3 秒自动运行一次，
+     结果写入 SavedVariables 的 SPCompatTestResults，并自动 ReloadUI 一次让存档落盘；
+     也可随时在聊天框输入 /sptest 手动重跑（聊天框会用中文打印 通过/失败 汇总与失败项）。
+  5) 存档位置：WTF/Account/<账号>/SavedVariables/SPCompat.lua 中的 SPCompatTestResults。
+  6) 关闭伴生：双击 superpower_stop.exe（与 superpower_inject.exe 同目录）；它只杀伴生进程，不影响正在运行的游戏。
+     也可任务管理器结束 superpower_inject.exe。
+
+四、口径与限制（与接口清单一致）
+  - 真实 LOS 只返回 1（通畅）/ 0（遮挡或射线未轮到）/ nil（无目标或不在枚举范围），没有 -1。
+  - spcompat54 修正：首次进世界时若游戏重建 Lua state 且内存地址被复用，旧逻辑会漏注册导致 SP 表为 nil（自检 3 项失败、/reload 后恢复）；现每次滴答校验 SP 表存在性，缺失即重新注册。
+  - 异步 demand：查询才计算。Lua 端（SPCompat.Units）用 C_Timer 0.02s 轮询等待结果，队列空即销毁计时器；结果按 GUID 缓存。DLL 不注册 Lua 函数、不做周期扫描，仅靠窗口消息检查请求序号。LOS 每次 1 次射线、属性 3 次引擎调用，只做静态几何遮挡，不做 GameObject。
+  - Lua 接口分两种：异步 Request*（RequestAll / RequestPosition / RequestSight / RequestAttr / RequestUnits / RequestTarget，带回调）；同步读缓存（Position / Units / Sight / Attr / SPunit 等，返回最近一次查询结果，缓存过期会自动发起刷新并在下一帧就绪）。
+  - 目标通道 SPunit("target", mode) 只触发一次“选中最近敌人”，各 mode 同义，调用时同步执行（DLL 主线程直调引擎）。
+  - SPCompat.Units.ClosestUnit 只对当前带 token 的单位有效（目标、鼠标指向、姓名板、队友）。
+  - 所有接口统一 SP 前缀（DLL 全局 SP_*，Lua 主函数 SPunit，数据层 SPCompat.Units）；旧名已停用。
+  - 对外命名统一 SP 前缀：SPunit / SPunitCompat / SPunitRangeConeFactor；不提供任何第三方旧名兼容入口。
+
+五、已验证内容
+  - Lua 5.1 语法检查：Compat.lua / SPPosition.lua / SPUnit.lua / SelfTest.lua / SPCompatTest.lua 全部通过。
+  - 离线 mock 冒烟：SPCompatTestRun 118 项中 114 项通过（4 项为 mock 无 DLL 的 SP 表与未加载 SelfTest.lua，属预期）。
+  - 伴生注入器：--once 无游戏时返回 1 并记日志；常驻模式启动后保持运行，重复启动被互斥拦截；单实例。
+  - 真机验证：见回复中测试结果（游戏内运行 SPCompatTestRun 的 PASS/FAIL 汇总）。
+
+加壳与防护说明（2026-12-19）
+  - superpower.dll：Rust 源码用 -C strip=symbols 重新编译，去掉全部符号表（5.07 MB -> 0.93 MB），再经 UPX 5.3.1 --best --lzma 加壳（-> 332 KB）。
+  - superpower_inject.exe / superpower_stop.exe：已从 PyInstaller(Python) 重写为 Rust 原生实现（不再含 Python 字节码，无法用 pyinstxtractor 还原），strip 后 UPX 5.3.1 --best --lzma 加壳（各约 300 KB）。
+  - 加壳后 strings 查不到 SP_*/superpower/CastSpellByName 等明文串，也不能直接反编译；说明：UPX 是可逆压缩壳（upx -d 可脱），只挡静态查看，不防运行时内存 dump；需要更强防护请用商业壳（VMProtect/Themida）或自研内存加密。
+
+图标
+  - superpower.dll / superpower_inject.exe / superpower_stop.exe 均已通过 rcedit 写入同一套自定义图标（16/20/24/32/40/48/64/128/256 共 9 个尺寸，源文件 ico 位于 tools/superpower.ico），再经 UPX 加壳，资源在加壳后保留。
