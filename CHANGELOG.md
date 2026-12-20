@@ -1,5 +1,22 @@
 # 版本说明
 
+## 2026-12-20 — 维护更新
+
+### 变更
+
+- `superpower.dll` 更新：体积 408,064 字节，MD5 `c9bb9edd124088c586a8d09fe48cc329`（原 406,016 / `2d9b45e3595426674fdb7176fb99a1ad`）。
+- 新增 `开机启动注入.bat`：注入控制菜单，提供启动/停止注入、开启/关闭开机自启、查看状态与最近日志；支持 `start | stop | install | uninstall | status` 命令行参数。开启开机自启会在 Windows 启动文件夹生成 `superpower_inject.lnk`，登录后静默启动同目录的 `superpower_inject.exe`。脚本按 `%~dp0` 定位同目录文件，不含绝对路径。
+- `使用说明.txt` 更新：校验值刷新为当前版本，新增「四、开机自启」章节，补充 `开机启动注入.bat` 的包内说明、安装位置与关闭伴生入口，并注明 `SPCompat` 默认不启用需手动勾选。
+
+### 文件校验
+
+| 文件 | 大小 | MD5 |
+| --- | --- | --- |
+| `superpower.dll` | 408,064 | `c9bb9edd124088c586a8d09fe48cc329` |
+| `superpower_inject.exe` | 391,168 | `e4769c3a3880c1f2db57a4eb08ea5a14` |
+| `superpower_stop.exe` | 380,416 | `3ddcb51ed59f448ae8be1756a6cd3ab9` |
+| `开机启动注入.bat` | 3,375 | `36965f2282e4e209aa6bef6aa4c786d6` |
+
 ## 2026-12-19 — 首个对外发布版
 
 面向经典版客户端（`_classic_era_`）的 SPCompat / superpower 发布包。
