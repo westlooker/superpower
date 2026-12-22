@@ -1,56 +1,38 @@
 一、包内文件
-  1)开机启动注入.bat        注入控制菜单：启动/停止注入、开启/关闭开机自启、查看状态与最近日志
-                          （也支持命令行参数 start | stop | install | uninstall | status，直接执行不弹菜单）
-
-  2)superpower_inject.exe   常驻伴生注入器（单文件 exe，先启动后每 0.5 秒轮询，发现游戏进程即注入同目录 superpower.dll；单实例互斥；参数 --once / --interval N / pid）
-  3)superpower_stop.exe     关闭伴生：双击即结束所有 superpower_inject.exe（无窗口，结果写 superpower_inject.log 的 [stop] 行）；--all 同时结束旧 superpower.exe
-  4)superpower.dll          异步 demand 版 DLL
+  superpower.dll            核心注入 DLL（内部版本 v33，340,320 字节）
  
+  superpower注入器.exe      注入控制程序（原生编译、无外部依赖；窗口标题「SuperPower 注入控制」，402,432 字节）
 
-  说明文档/
-  MD5  superpower.dll        = c9bb9edd124088c586a8d09fe48cc329
-  MD5  superpower_inject.exe = e4769c3a3880c1f2db57a4eb08ea5a14
-  MD5  superpower_stop.exe   = 3ddcb51ed59f448ae8be1756a6cd3ab9
-  MD5  开机启动注入.bat       = 36965f2282e4e209aa6bef6aa4c786d6
+  superpower接口列表.docx    接口文档：全部可用接口、调用方式、返回值与数字含义
+  致逆向者的信.txt           作者留言
+  使用说明.txt（本文件）
+
+  MD5  superpower.dll          = a88b46111cd6be40a935d0530cedc622
+  MD5  superpower注入器.exe     = e7fa0868ca26ffbcc68f975967e8601c
+  MD5  superpower接口列表.docx  = bff02bcd75066d3ea1eda5d236e05632
 
 二、安装
-  1) SPCompat 整个文件夹复制到：<客户端>/_classic_era_/Interface/AddOns/SPCompat
-     （若已有旧版，覆盖 .lua 和 .toc 即可；.bak-* 备份文件可删）
-  2) superpower.dll、superpower_inject.exe、superpower_stop.exe、开机启动注入.bat 放在 <客户端>/_classic_era_/ 目录下（与 WowClassic.exe 同级）。
-     注入器优先用自身同目录的 superpower.dll；找不到时再找游戏目录。
-  3) 开机启动注入.bat 按自身所在目录（%~dp0）定位同目录的 exe，不含绝对路径。
-     如要使用开机自启，这几个文件必须放在同一目录；整体搬家后需重新开启一次开机自启。
+  1) superpower.dll、superpower注入器.exe 放入 <客户端>/_classic_era_/ 目录（与 WowClassic.exe 同级）。
+     注入器优先用自身同目录的 superpower.dll 注入；找不到时再找游戏目录。
+  2) Lua 兼容层已并入 SuperMacro 插件，随 SuperMacro 一起加载：
+  3) 换版：先退出游戏、在注入器窗口点「取消本次注入」结束常驻进程，再覆盖 superpower.dll，
+     然后重新注入（游戏在跑时 DLL 被占用，覆盖会失败）。
 
-三、使用步骤（每次游戏新进程只需注入一次）
-  1) 先双击 superpower_inject.exe —— 常驻伴生，无窗口，后台每 0.5 秒轮询一次游戏窗口/进程。
-     它会一直挂着；游戏还没开也没关系，开了会自动注入。
-     运行日志写在 exe 同目录的 superpower_inject.log（DLL 自身的日志在 %TEMP%\superpower.log）。
-  2) 启动游戏。伴生检测到 WowClassic 窗口后，把同目录的 superpower.dll 注入进去，日志出现
-     "pid=xxxx injected ..." 与 "[dll] ... wnd hooked" 即成功。
-     每次游戏新进程只注入一次；游戏退出后伴生自动复位，下次再开游戏会自动再注入。
-     同一进程只能注入一次；改版/换 DLL 必须重启游戏（和伴生）。
-  3) 回到游戏执行 /reload（或重新登录）。
-  4) 接口自测：SPCompatTest.lua 检测到 DLL 就绪后 3 秒自动运行一次，
-     结果写入 SavedVariables 的 SPCompatTestResults，并自动 ReloadUI 一次让存档落盘；
-     也可随时在聊天框输入 /sptest 手动重跑（聊天框会用中文打印 通过/失败 汇总与失败项）。
-     注意：SPCompat 的 TOC 已带 ## DefaultState: disabled，默认不启用，首次需在角色选择界面的"插件"列表里手动勾选。
-  5) 存档位置：WTF/Account/<账号>/SavedVariables/SPCompat.lua 中的 SPCompatTestResults。
-  6) 关闭伴生：双击 superpower_stop.exe（与 superpower_inject.exe 同目录）；它只杀伴生进程，不影响正在运行的游戏。
-     也可用 开机启动注入.bat 菜单 2，或任务管理器结束 superpower_inject.exe。
-
-四、开机自启（开机启动注入.bat）
-  1) 双击 开机启动注入.bat 打开菜单：
-       1. 启动注入（静默常驻，游戏启动后自动注入）
-       2. 停止注入（只结束伴生注入器，不影响游戏）
-       3. 开启开机自启（登录后静默启动注入器）
-       4. 关闭开机自启
-       5. 查看状态与最近日志
-       0. 退出
-     菜单顶部实时显示注入器是否运行、开机自启是否开启。
-  2) 选 3 开启开机自启：在 Windows 启动文件夹生成快捷方式
-       %APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\superpower_inject.lnk
-     指向同目录的 superpower_inject.exe（工作目录为脚本所在目录）。
-     之后每次登录 Windows 会自动静默启动常驻伴生，无需手动双击；游戏启动后自动注入。
-  3) 选 4 关闭开机自启：删除上述 superpower_inject.lnk。
-  4) 选 5 查看状态与最近 5 行 superpower_inject.log。
-  5) 命令行用法（不弹菜单、不暂停）：开机启动注入.bat start | stop | install | uninstall | status
+三、使用步骤
+  1) 双击 superpower注入器.exe 打开「SuperPower 注入控制」窗口。按钮含义：
+       开机自动启动注入      写 HKCU Run 项 SuperPowerInject = "<路径>\superpower注入器.exe" --inject-only，
+                             并立即启动本次注入；以后开机自动后台常驻，每次开游戏自动注入
+       取消开机自启          删除该 Run 项（不影响当前已在运行的注入器）
+       本次注入（关机失效）  仅本次启动 --inject-only 常驻注入器，不写注册表
+       取消本次注入          结束正在运行的 --inject-only 进程（不影响游戏）
+       检查注入是否成功      报告注入器、游戏进程、DLL 是否已在游戏进程里加载
+       检查 DLL 的 MD5       在输入框粘贴预期 MD5（可带空格、短横线、大小写，可留空），
+                             核对当前注入器同目录 superpower.dll 的 MD5 是否一致
+     每个按钮右侧有状态灯：绿=通过，黄=提示/进行中，红=未通过。
+  2) 启动游戏。常驻注入器检测到 WowClassic 窗口进程后，把 superpower.dll 注入进去；
+     superpower_inject.log 出现 "pid=xxxx injected ..." 即成功。
+     每次游戏新进程只注入一次；游戏退出后自动复位，下次再开游戏自动再注入。
+     同一进程只能注入一次；换 DLL 必须重启游戏和注入器。
+  3) 进游戏后在聊天框输入 /reload 一次（或重新登录），让兼容层重新初始化。
+  4) 接口验收结果见《superpower接口列表.docx》第七章。
+  5) 关闭：窗口里点「取消开机自启」+「取消本次注入」；或任务管理器结束注入器进程。
