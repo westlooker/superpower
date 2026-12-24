@@ -1,0 +1,93 @@
+
+
+
+
+
+
+<Bindings>
+    
+    <Binding name="TOGGLESUPERMACRO" header="SUPERMACROHEADER">
+        if ( not SuperMacroFrame:IsVisible() ) then
+            SM_ShowMainFrame();
+        else
+            SM_HideMainFrame();
+        end;
+    </Binding>
+    
+    
+    <Binding name="OPENCHATSCRIPT">
+        ChatFrame_OpenChat("/script ");
+    </Binding>
+    
+    
+    <Binding name="OPENCHATMACRO">
+        ChatFrame_OpenChat("/macro ");
+    </Binding>
+    
+    
+    <Binding name="SM_ATTACK">
+        SuperMacro_RunMacro("Attack");
+
+
+    </Binding>
+    
+    
+    <Binding name="SM_PETATTACK">
+        SuperMacro_RunMacro("PetAttack");
+
+
+
+    </Binding>
+    
+    
+    <Binding name="SM_MACRO1">SuperMacro_RunMacro(1);</Binding>
+    <Binding name="SM_MACRO2">SuperMacro_RunMacro(2);</Binding>
+    <Binding name="SM_MACRO3">SuperMacro_RunMacro(3);</Binding>
+    <Binding name="SM_MACRO4">SuperMacro_RunMacro(4);</Binding>
+    <Binding name="SM_MACRO5">SuperMacro_RunMacro(5);</Binding>
+    <Binding name="SM_MACRO6">SuperMacro_RunMacro(6);</Binding>
+    <Binding name="SM_MACRO7">SuperMacro_RunMacro(7);</Binding>
+    <Binding name="SM_MACRO8">SuperMacro_RunMacro(8);</Binding>
+    <Binding name="SM_MACRO9">SuperMacro_RunMacro(9);</Binding>
+    <Binding name="SM_MACRO10">SuperMacro_RunMacro(10);</Binding>
+    <Binding name="SM_MACRO11">SuperMacro_RunMacro(11);</Binding>
+    <Binding name="SM_MACRO12">SuperMacro_RunMacro(12);</Binding>
+    <Binding name="SM_MACRO13">SuperMacro_RunMacro(13);</Binding>
+    <Binding name="SM_MACRO14">SuperMacro_RunMacro(14);</Binding>
+    <Binding name="SM_MACRO15">SuperMacro_RunMacro(15);</Binding>
+    <Binding name="SM_MACRO16">SuperMacro_RunMacro(16);</Binding>
+    <Binding name="SM_MACRO17">SuperMacro_RunMacro(17);</Binding>
+    <Binding name="SM_MACRO18">SuperMacro_RunMacro(18);</Binding>
+    <Binding name="SM_MACRO19">SuperMacro_RunMacro(19);</Binding>
+    <Binding name="SM_MACRO20">SuperMacro_RunMacro(20);</Binding>
+    <Binding name="SM_MACRO21">SuperMacro_RunMacro(21);</Binding>
+    <Binding name="SM_MACRO22">SuperMacro_RunMacro(22);</Binding>
+    <Binding name="SM_MACRO23">SuperMacro_RunMacro(23);</Binding>
+    <Binding name="SM_MACRO24">SuperMacro_RunMacro(24);</Binding>
+    <Binding name="SM_MACRO25">SuperMacro_RunMacro(25);</Binding>
+    <Binding name="SM_MACRO26">SuperMacro_RunMacro(26);</Binding>
+    <Binding name="SM_MACRO27">SuperMacro_RunMacro(27);</Binding>
+    <Binding name="SM_MACRO28">SuperMacro_RunMacro(28);</Binding>
+    <Binding name="SM_MACRO29">SuperMacro_RunMacro(29);</Binding>
+    <Binding name="SM_MACRO30">SuperMacro_RunMacro(30);</Binding>
+    <Binding name="SM_MACRO31">SuperMacro_RunMacro(31);</Binding>
+    <Binding name="SM_MACRO32">SuperMacro_RunMacro(32);</Binding>
+    <Binding name="SM_MACRO33">SuperMacro_RunMacro(33);</Binding>
+    <Binding name="SM_MACRO34">SuperMacro_RunMacro(34);</Binding>
+    <Binding name="SM_MACRO35">SuperMacro_RunMacro(35);</Binding>
+    <Binding name="SM_MACRO36">SuperMacro_RunMacro(36);</Binding>
+    
+    
+    <Binding name="SM_SUPERMACRO1">RunSuperMacro(1);</Binding>
+    <Binding name="SM_SUPERMACRO2">RunSuperMacro(2);</Binding>
+    <Binding name="SM_SUPERMACRO3">RunSuperMacro(3);</Binding>
+    <Binding name="SM_SUPERMACRO4">RunSuperMacro(4);</Binding>
+    <Binding name="SM_SUPERMACRO5">RunSuperMacro(5);</Binding>
+    <Binding name="SM_SUPERMACRO6">RunSuperMacro(6);</Binding>
+    <Binding name="SM_SUPERMACRO7">RunSuperMacro(7);</Binding>
+    <Binding name="SM_SUPERMACRO8">RunSuperMacro(8);</Binding>
+    <Binding name="SM_SUPERMACRO9">RunSuperMacro(9);</Binding>
+    <Binding name="SM_SUPERMACRO10">RunSuperMacro(10);</Binding>
+
+
+</Bindings>

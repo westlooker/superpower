@@ -1,20 +1,23 @@
 一、包内文件
-  superpower.dll            核心注入 DLL（内部版本 v33，340,320 字节）
+  superpower.dll            核心注入 DLL（内部版本 v46，353,120 字节）
  
   superpower注入器.exe      注入控制程序（原生编译、无外部依赖；窗口标题「SuperPower 注入控制」，402,432 字节）
+
+  SuperMacro\               超级宏插件目录（20 个文件）
 
   superpower接口列表.docx    接口文档：全部可用接口、调用方式、返回值与数字含义
   致逆向者的信.txt           作者留言
   使用说明.txt（本文件）
 
-  MD5  superpower.dll          = a88b46111cd6be40a935d0530cedc622
+  MD5  superpower.dll          = 899562b0ea33817550acc1b7bd99098f
   MD5  superpower注入器.exe     = e7fa0868ca26ffbcc68f975967e8601c
-  MD5  superpower接口列表.docx  = bff02bcd75066d3ea1eda5d236e05632
+  MD5  superpower接口列表.docx  = e2bb5dbc06301040671506a1496af625
 
 二、安装
   1) superpower.dll、superpower注入器.exe 放入 <客户端>/_classic_era_/ 目录（与 WowClassic.exe 同级）。
      注入器优先用自身同目录的 superpower.dll 注入；找不到时再找游戏目录。
-  2) Lua 兼容层已并入 SuperMacro 插件，随 SuperMacro 一起加载：
+  2) 把本包的 SuperMacro 文件夹整个复制到 <客户端>/_classic_era_/Interface/AddOns/ 下（覆盖旧版；
+     WTF 里的存档和配置不动）。Lua 兼容层已并入 SuperMacro 插件，随 SuperMacro 一起加载：
   3) 换版：先退出游戏、在注入器窗口点「取消本次注入」结束常驻进程，再覆盖 superpower.dll，
      然后重新注入（游戏在跑时 DLL 被占用，覆盖会失败）。
 
