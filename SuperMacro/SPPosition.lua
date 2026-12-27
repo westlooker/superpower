@@ -9,9 +9,16 @@ local TICKER = nil
 local FALLBACK = nil
 local TICKING = false
 local SEQ = 0
-local REQC = {}
-local CACHE = { pos = {}, sight = {}, sightP = {}, attr = {}, units = {}, unitsAt = 0, range = {}, rangeAt = 0 }
+local CACHE = { pos = {}, sight = {}, sightP = {}, attr = {}, units = {}, unitsAt = 0, range = {}, rangeAt = 0, loot = {}, lootAt = 0, lootR = 0 }
 P.Cache = CACHE
+P.Caps = { version = 4, coalesce = true, cache = true, priority = true, sync = true }
+
+local POS_TTL = 0.08
+local SIGHT_TTL = 0.10
+local SIGHT_P_TTL = 0.12
+local ATTR_TTL = 0.12
+local BULK_TTL = 0.15
+local SYNC_TTL = 0.15
 
 local function now()
     if type(GetTime) == "function" then
@@ -90,9 +97,10 @@ local function decode(op, req, r)
                     }
                 end
             end
-            CACHE.loot = t
-            CACHE.lootAt = now()
         end
+        CACHE.loot = t
+        CACHE.lootAt = now()
+        CACHE.lootR = req.a
         return t
     end
     if type(r) ~= "string" or r == "" then return nil end
@@ -177,31 +185,118 @@ local function runLocal(op, cb)
     if type(cb) == "function" then pcall(cb, r) end
 end
 
+local function fresh(t, stamp, ttl)
+    return t > 0 and type(stamp) == "number" and stamp > 0
+        and t >= stamp and (t - stamp) <= ttl
+end
+
+local function cachedResult(op, a, t)
+    if op == 1 then
+        local e = CACHE.pos[a]
+        if e and fresh(t, e.t, POS_TTL) then
+            return true, e[1], e[2], e[3], e[4]
+        end
+        return false
+    end
+    if op == 2 then
+        local e = CACHE.sight[a]
+        if e and fresh(t, e.t, SIGHT_TTL) then return true, e.v end
+        return false
+    end
+    if op == 6 then
+        local e = CACHE.sightP[a]
+        if e and fresh(t, e.t, SIGHT_P_TTL) then return true, e.v end
+        return false
+    end
+    if op == 3 then
+        local e = CACHE.attr[a]
+        if e and fresh(t, e.t, ATTR_TTL) then
+            return true, buildAttr(e.reac, e.dead, e.hp, e.mx)
+        end
+        return false
+    end
+    if op == 4 then
+        if fresh(t, CACHE.unitsAt, BULK_TTL) then return true, CACHE.units end
+        return false
+    end
+    if op == 7 then
+        if fresh(t, CACHE.rangeAt, BULK_TTL) then return true, CACHE.range end
+        return false
+    end
+    if op == 8 then
+        if fresh(t, CACHE.lootAt, BULK_TTL) and CACHE.lootR == a then
+            return true, CACHE.loot
+        end
+        return false
+    end
+    return false
+end
+
+local function callCbs(cbs, ok, a, b, c, d)
+    if type(cbs) ~= "table" then return end
+    for i = 1, #cbs do
+        pcall(cbs[i], ok and a or nil, b, c, d)
+    end
+end
+
+local function addCb(item, cb)
+    if type(cb) == "function" then
+        item.cbs[#item.cbs + 1] = cb
+    end
+end
+
+local function enqueue(item, prio)
+    if prio then
+        table.insert(QUEUE, 1, item)
+        return
+    end
+    QUEUE[#QUEUE + 1] = item
+end
+
 local function submit(op, a, b, cb, prio)
     if op == 10 or op == 11 or op == 12 then
         runLocal(op, cb)
         return
     end
+    a = a or 0
+    b = b or 0
     local t = now()
-    if not cb then
-        local key = tostring(op) .. ":" .. tostring(a or 0)
-        if REQC[key] and t - REQC[key] < 0.25 then return end
-        REQC[key] = t
+    local hit, r1, r2, r3, r4 = cachedResult(op, a, t)
+    if hit then
+        if type(cb) == "function" then pcall(cb, r1, r2, r3, r4) end
+        return
     end
-    local item = { op = op, a = a or 0, b = b or 0, cb = cb }
-    if prio then
-        for i = #QUEUE, 1, -1 do
-            local q = QUEUE[i]
-            if q.op == op and q.a == item.a then
+    local key = tostring(op) .. ":" .. tostring(a) .. ":" .. tostring(b)
+    if INFLIGHT and INFLIGHT.key == key then
+        addCb(INFLIGHT, cb)
+        return
+    end
+    for i = 1, #QUEUE do
+        local q = QUEUE[i]
+        if q.key == key then
+            addCb(q, cb)
+            if prio and i > 1 then
                 table.remove(QUEUE, i)
+                table.insert(QUEUE, 1, q)
             end
+            return
         end
-        table.insert(QUEUE, 1, item)
-    else
-        QUEUE[#QUEUE + 1] = item
     end
+    local item = { op = op, a = a, b = b, key = key, cbs = {} }
+    addCb(item, cb)
+    enqueue(item, prio)
     if not TICKER and not FALLBACK then startTicker() end
     if not TICKING then P.Tick() end
+end
+
+local function writeRefPoint()
+    local pxx, pyy = 0, 0
+    if type(_G.UnitPosition) == "function" then
+        local okp, ux, uy = pcall(_G.UnitPosition, "player")
+        if okp and type(ux) == "number" and type(uy) == "number" then pxx, pyy = ux, uy end
+    end
+    _G.SP_REQ_PX = pxx
+    _G.SP_REQ_PY = pyy
 end
 
 function P.Tick()
@@ -218,14 +313,14 @@ function P.Tick()
                 INFLIGHT = nil
                 local r = rawget(_G, "SP_RES")
                 local ok, a, b, c, d = pcall(decode, req.op, req, r)
-                if type(req.cb) == "function" then
-                    pcall(req.cb, ok and a or nil, b, c, d)
-                end
+                callCbs(req.cbs, ok, a, b, c, d)
                 progressed = true
             elseif now() - INFLIGHT.t0 > 3.0 then
                 local req = INFLIGHT
                 INFLIGHT = nil
-                if type(req.cb) == "function" then pcall(req.cb, nil) end
+                for i = 1, #req.cbs do
+                    pcall(req.cbs[i], nil)
+                end
                 progressed = true
             end
         end
@@ -235,13 +330,7 @@ function P.Tick()
             req.seq = SEQ
             req.t0 = now()
             INFLIGHT = req
-            local pxx, pyy = 0, 0
-            if type(_G.UnitPosition) == "function" then
-                local okp, ux, uy = pcall(_G.UnitPosition, "player")
-                if okp and type(ux) == "number" and type(uy) == "number" then pxx, pyy = ux, uy end
-            end
-            _G.SP_REQ_PX = pxx
-            _G.SP_REQ_PY = pyy
+            writeRefPoint()
             _G.SP_REQ_OP = req.op
             _G.SP_REQ_A = req.a
             _G.SP_REQ_B = req.b
@@ -318,6 +407,25 @@ local function counterOf(x)
     return nil
 end
 
+local playerZ = 0
+local playerZAt = 0
+local function playerZFromUnits(px, py, t)
+    if t > 0 and playerZAt > 0 and t >= playerZAt and t - playerZAt < 0.25 and playerZ ~= 0 then
+        return playerZ
+    end
+    playerZAt = t
+    local best, bd = nil, 1e30
+    for _, e in pairs(CACHE.units) do
+        if e and type(e[1]) == "number" and type(e[2]) == "number" and type(e[3]) == "number" then
+            local dx, dy = e[1] - px, e[2] - py
+            local d = dx * dx + dy * dy
+            if d < bd then bd = d; best = e[3] end
+        end
+    end
+    if best then playerZ = best end
+    return playerZ
+end
+
 function P.Position(unit)
     if not unit then unit = "player" end
     local g = unitGuid(unit)
@@ -325,7 +433,7 @@ function P.Position(unit)
     if c then
         local e = CACHE.pos[c]
         if e then
-            if now() - (e.t or 0) > 0.5 then submit(1, c) end
+            if not fresh(now(), e.t, SYNC_TTL) then submit(1, c) end
             return e[1], e[2], e[3]
         end
         submit(1, c)
@@ -333,6 +441,9 @@ function P.Position(unit)
     if type(_G.UnitPosition) == "function" then
         local ok, x, y, z = pcall(_G.UnitPosition, unit)
         if ok and type(x) == "number" and type(y) == "number" then
+            if unit == "player" and (type(z) ~= "number" or z == 0) then
+                z = playerZFromUnits(x, y, now())
+            end
             return x, y, z or 0
         end
     end
@@ -351,7 +462,7 @@ function P.Facing(unit)
     if c then
         local e = CACHE.pos[c]
         if e then
-            if now() - (e.t or 0) > 0.5 then submit(1, c) end
+            if not fresh(now(), e.t, SYNC_TTL) then submit(1, c) end
             return e[4]
         end
         submit(1, c)
@@ -400,18 +511,42 @@ function P.ScanRange(cb)
     return CACHE.range
 end
 
-function P.ScanLoot(cb, radius)
+function P.ScanLoot(cb, radius, mask)
     local r = tonumber(radius) or 0
     if r < 0 then r = 0 end
     if r > 200 then r = 200 end
-    submit(8, r, 0, cb)
+    local b = tonumber(mask) or 0
+    if b < 0 then b = 0 end
+    local sp = rawget(_G, "SP")
+    if type(sp) == "table" and type(sp.ScanLootNow) == "function" then
+        writeRefPoint()
+        _G.SP_REQ_A = r
+        _G.SP_REQ_B = b
+        local ok, cnt = pcall(sp.ScanLootNow)
+        if ok and cnt ~= nil then
+            local t = decode(8, { op = 8, a = r }, "1")
+            if type(cb) == "function" then pcall(cb, t) end
+            return t
+        end
+    end
+    submit(8, r, b, cb, true)
     return CACHE.loot
 end
 
 function P.TargetG(g, cb)
     g = tonumber(g)
     if not g or g <= 0 then return nil end
-    submit(9, g, 0, cb)
+    local sp = rawget(_G, "SP")
+    if type(sp) == "table" and type(sp.TargetGNow) == "function" then
+        _G.SP_REQ_A = g
+        local ok, res = pcall(sp.TargetGNow)
+        if ok and res ~= nil then
+            local v = (res == "1") and true or nil
+            if type(cb) == "function" then pcall(cb, v) end
+            return true
+        end
+    end
+    submit(9, g, 0, cb, true)
     return true
 end
 
@@ -481,7 +616,7 @@ function P.RequestAll(cb)
 end
 
 function P.Units()
-    if CACHE.unitsAt == 0 or now() - CACHE.unitsAt > 0.5 then submit(4) end
+    if not fresh(now(), CACHE.unitsAt, SYNC_TTL) then submit(4) end
     return CACHE.units
 end
 
@@ -705,8 +840,8 @@ function P.Attr(x)
     if c then
         local e = CACHE.attr[c]
         if e then
-            if now() - (e.t or 0) > 0.5 then submit(3, c) end
-            if now() - (e.t or 0) <= 2.0 then return buildAttr(e.reac, e.dead, e.hp, e.mx) end
+            if not fresh(now(), e.t, SYNC_TTL) then submit(3, c) end
+            if fresh(now(), e.t, 2.0) then return buildAttr(e.reac, e.dead, e.hp, e.mx) end
         else
             submit(3, c)
         end
@@ -774,13 +909,50 @@ function P.SightP(x)
     return nil
 end
 
+local function clearCache()
+    for _, k in ipairs({ "pos", "sight", "sightP", "attr" }) do
+        local t = CACHE[k]
+        for g in pairs(t) do t[g] = nil end
+    end
+    CACHE.units = {}
+    CACHE.unitsAt = 0
+    CACHE.range = {}
+    CACHE.rangeAt = 0
+    CACHE.loot = {}
+    CACHE.lootAt = 0
+    CACHE.lootR = 0
+    playerZ = 0
+    playerZAt = 0
+    if INFLIGHT and INFLIGHT.cbs then
+        for i = 1, #INFLIGHT.cbs do pcall(INFLIGHT.cbs[i], nil) end
+    end
+    INFLIGHT = nil
+    for i = #QUEUE, 1, -1 do
+        local q = table.remove(QUEUE, i)
+        if q.cbs then
+            for j = 1, #q.cbs do pcall(q.cbs[j], nil) end
+        end
+    end
+    stopTicker()
+end
+P.ClearCache = clearCache
+
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_LOGOUT")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("LOADING_SCREEN_ENABLED")
+frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 local selfTestDone = false
+local lastAreaRescan = 0
 frame:SetScript("OnEvent", function(self, evt)
+    if evt == "PLAYER_LOGIN" or evt == "PLAYER_LOGOUT"
+        or evt == "PLAYER_ENTERING_WORLD" or evt == "LOADING_SCREEN_ENABLED" then
+        clearCache()
+    end
     setPlayerGuid()
     if evt == "PLAYER_ENTERING_WORLD" then
+        pcall(P.RequestRescan)
         local first = not selfTestDone
         selfTestDone = true
         if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
@@ -794,6 +966,12 @@ frame:SetScript("OnEvent", function(self, evt)
             end)
             C_Timer.After(2.0, function() pcall(P.RequestRescan) end)
         else
+            pcall(P.RequestRescan)
+        end
+    elseif evt == "ZONE_CHANGED_NEW_AREA" then
+        local t = now()
+        if lastAreaRescan == 0 or t > lastAreaRescan + 1.0 then
+            lastAreaRescan = t
             pcall(P.RequestRescan)
         end
     end

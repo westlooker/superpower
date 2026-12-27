@@ -1,5 +1,28 @@
 # 版本说明
 
+## 2026-12-27 — superpower v46 维护构建（SPPosition v4）
+
+### 变更
+
+- **`superpower.dll`（360,800 B）**：worker 节拍改为活跃 6 ms / 空闲 25 ms；op8（ScanLoot）增加距离过滤提前剪枝、对象内存区缓存复用、150 ms 结果缓存（键含半径与快照代次），`SP_REQ_B` 非 0 时按掩码在扫描中预选最近目标；op9（TargetG）优先复用 op8 记录的「GUID → 对象地址」提示，未命中才全数组重扫。
+- **同步 Lua 函数尝试**：新增 `SP.ScanLootNow`、`SP.TargetGNow`，入口经主模块 `.text` 填充区跳板绕开「函数指针必须在主模块 .text 内」校验。本客户端主模块页为不可写保护映射，跳板安装失败，`SP_SYNC = "0"`，自动回退异步通道；运行时 `SP` 表仍为 6 个函数。
+- **`SuperMacro/SPPosition.lua`（31,960 B，830 → 1008 行）**：
+  - 同 `(op, a, b)` 的在途 / 排队请求合并回调，只发一次 DLL 调用；
+  - 新增短 TTL 缓存（pos 80 ms / sight 100 ms / sightP 120 ms / attr 120 ms / bulk 150 ms），统一经 `fresh()` 判断，时钟回退即失效；
+  - 新增 `P.ClearCache()` 与能力表 `P.Caps`（version = 4）；`ScanLoot(cb, radius [, mask])` 增加可选掩码参数；
+  - 同步接口缓存期 0.5 s → 0.15 s；玩家 z 缺失时以 op4 快照中水平最近单位的 z 兜底；
+  - 登录 / 登出 / 进入世界 / 读条清空缓存并排空挂起回调；`PLAYER_ENTERING_WORLD` 立即重扫；`ZONE_CHANGED_NEW_AREA` 不再清缓存，改为触发重扫（1 秒节流）。
+- **`superpower接口列表.docx`（29,013 B）**：更新 DLL 大小与 MD5、worker 节拍、op8 / op9 说明；`SP_REQ_B` 改记为 op8 预选掩码；新增 `SP_SYNC` 全局（全局 23 → 24）；新增 `ClearCache`、`P.Caps`、`ScanLoot` 第 3 参数（P 表 48 → 49）；追加第八章修订记录。
+- **`使用说明.txt`**：更新 `superpower.dll` 与 `superpower接口列表.docx` 的大小和 MD5。
+
+### 文件校验
+
+| 文件 | 大小 | MD5 |
+| --- | --- | --- |
+| `superpower.dll` | 360,800 | `ccd59c75f6b08a0db534681d9cab9e72` |
+| `superpower注入器.exe` | 402,432 | `e7fa0868ca26ffbcc68f975967e8601c` |
+| `superpower接口列表.docx` | 29,013 | `5489ead5904eef107a5ad1142617361c` |
+
 ## 2026-12-24 — superpower v46 · 超级宏插件随包发布
 
 ### 新增
