@@ -85,7 +85,6 @@ function SM_GetRegularMacroIndexLists()
         return SM_REGULAR_INDEX_CACHE.account, SM_REGULAR_INDEX_CACHE.character
     end
     local all = {}
-    -- 本客户端 GetMacroInfo(index) 仅支持 1..36（18 通用 + 18 角色），越界可能抛错
     for i = 1, 36 do
         local ok, name = pcall(GetMacroInfo, i)
         if ( ok and name and name ~= "" ) then all[#all+1] = i end

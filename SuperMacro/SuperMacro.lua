@@ -144,7 +144,6 @@ local function SuperMacroEnsureSavedTables()
     if ( type(SM_ACTION_SPELL) ~= "table" ) then SM_ACTION_SPELL = {}; end
     if ( type(SM_ACTION_SPELL.regular) ~= "table" ) then SM_ACTION_SPELL.regular = {}; end
     if ( type(SM_ACTION_SPELL.super) ~= "table" ) then SM_ACTION_SPELL.super = {}; end
-    -- 旧的删除墓碑方案已废弃（根因是客户端服务器同步覆盖本地宏缓存），清掉存档残留字段
     if ( SM_VARS.deletedMacros ) then SM_VARS.deletedMacros = nil; end
 end
 
@@ -1411,7 +1410,6 @@ function DeleteSuperMacro( macro )
     SM_UpdateActionSpell(macro, "super", nil);
     SuperMacro_UpdateAction(macro, nil);
     SM_SUPER[macro]=nil;
-    -- 清掉动作条绑定/槽位映射/force 标记里对已删宏的引用
     if ( type(SM_ACTION_SUPER) == "table" ) then
         for pk, map in pairs(SM_ACTION_SUPER) do
             if ( type(map) == "table" ) then

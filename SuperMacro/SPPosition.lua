@@ -133,7 +133,7 @@ end
 local function startTicker()
     if TICKER or FALLBACK then return end
     if type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
-        local ok, t = pcall(C_Timer.NewTicker, 0.01, function() pcall(P.Tick) end)
+        local ok, t = pcall(C_Timer.NewTicker, 0.02, function() pcall(P.Tick) end)
         if ok and t then TICKER = t return end
     end
     if FALLBACK == nil and type(CreateFrame) == "function" then
@@ -558,8 +558,8 @@ end
 SPt.ScanRange = P.ScanRange
 SPt.TargetG = P.TargetG
 
-function P.RequestRescan(cb)
-    submit(5, 0, 0, cb)
+function P.RequestRescan(cb, hard)
+    submit(5, hard and 1 or 0, 0, cb, true)
 end
 
 function P.RequestTarget(mode, cb)
@@ -943,36 +943,50 @@ frame:RegisterEvent("PLAYER_LOGOUT")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("LOADING_SCREEN_ENABLED")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+frame:RegisterEvent("LOADING_SCREEN_DISABLED")
 local selfTestDone = false
 local lastAreaRescan = 0
+local lastLoadRescan = 0
 frame:SetScript("OnEvent", function(self, evt)
     if evt == "PLAYER_LOGIN" or evt == "PLAYER_LOGOUT"
-        or evt == "PLAYER_ENTERING_WORLD" or evt == "LOADING_SCREEN_ENABLED" then
+        or evt == "PLAYER_ENTERING_WORLD" or evt == "LOADING_SCREEN_ENABLED"
+        or evt == "LOADING_SCREEN_DISABLED" then
         clearCache()
     end
     setPlayerGuid()
     if evt == "PLAYER_ENTERING_WORLD" then
-        pcall(P.RequestRescan)
+        pcall(P.RequestRescan, nil, true)
         local first = not selfTestDone
         selfTestDone = true
         if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
             C_Timer.After(0.5, function()
-                pcall(P.RequestRescan)
+                pcall(P.RequestRescan, nil, true)
                 if first then
                     C_Timer.After(0.5, function()
                         pcall(P.RequestAll, function() pcall(P.SelfTest) end)
                     end)
                 end
             end)
-            C_Timer.After(2.0, function() pcall(P.RequestRescan) end)
+            C_Timer.After(2.0, function() pcall(P.RequestRescan, nil, true) end)
         else
-            pcall(P.RequestRescan)
+            pcall(P.RequestRescan, nil, true)
         end
     elseif evt == "ZONE_CHANGED_NEW_AREA" then
         local t = now()
         if lastAreaRescan == 0 or t > lastAreaRescan + 1.0 then
             lastAreaRescan = t
-            pcall(P.RequestRescan)
+            pcall(P.RequestRescan, nil, true)
+            if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+                C_Timer.After(2.5, function()
+                    pcall(P.RequestRescan, nil, true)
+                end)
+            end
+        end
+    elseif evt == "LOADING_SCREEN_DISABLED" then
+        local t = now()
+        if lastLoadRescan == 0 or t > lastLoadRescan + 1.0 then
+            lastLoadRescan = t
+            pcall(P.RequestRescan, nil, true)
         end
     end
 end)

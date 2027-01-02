@@ -1,5 +1,34 @@
 # 版本说明
 
+## 2027-01-02 — superpower v46 性能与慢热维护（晚间构建）
+
+### 变更
+
+- 日间构建（17:11 提交）：`superpower.dll` 朝向修复；`SuperMacro/` 同步 1.14 修复。
+- **`superpower.dll`（1,067,520 B）**：
+  - op5 重扫分级：按键拾取触发 soft 重扫（仅重建全池快照，毫秒级）；全进程 discover 仅在登录 / 换图（hard）与快照空兜底（SOFT2HARD）时执行，消除每次按键触发全地址空间扫描的卡顿；
+  - op8（ScanLoot）改吃后台快照：快照超 150 ms 时后台重建并等待 ≤15 ms，超时才回退主线程全池遍历；快照收录 GO（箱子 / 矿 / 草 / 树）并去重；
+  - 诊断日志降载：`dbg_on` 结果缓存 1 s、日志改持久句柄（不再每条开关文件）、高频行（PLCACHE / PCAND / Q / WMSG）采样输出；
+  - op1 MISS 时全池直扫节流 500 ms，窗内回退快照；
+  - 会话首次 MISS 立即 hard rescan（BOOT_HARD），治开局「没有符合条件的对象」；
+  - discover 结果水位校验：读图期间枚举数组数低于历史水位一半时延迟 2.5 s 重试（最多 3 次），治换图 / 炉石后部分单位长时间识别不到；
+  - 消息泵降频：fast 10 ms / 空闲 50 ms。
+- **`SuperMacro/SPPosition.lua`**：`RequestRescan(cb, hard)` 分级（默认 soft，登录 / 换图显式 hard）；TICKER 0.01 → 0.02；`ZONE_CHANGED_NEW_AREA` 增加 2.5 s 延迟补扫；新增 `LOADING_SCREEN_DISABLED`（读条结束）触发重扫并清缓存。
+- **`SuperMacro/SM_Common.lua` / `SuperMacro/SuperMacro.lua`**：备注清理（无逻辑变更）。
+- **`superpower接口列表.docx` / `使用说明.txt` / `致逆向者的信.txt`**：随包更新。
+
+### 文件校验
+
+| 文件 | 大小 | MD5 |
+| --- | --- | --- |
+| `superpower.dll` | 1067520 | `d9b303d91f7cf24c88797f6156fea3af` |
+| `superpower接口列表.docx` | 42572 | `be64728c9d2c58d054f300cc4cb116be` |
+| `使用说明.txt` | 3180 | `d7451d74c95e448b49b12019a441e62d` |
+| `致逆向者的信.txt` | 695 | `8bd4f83147986a5b50d3c49a5d146b98` |
+| `SuperMacro/SPPosition.lua` | 31595 | `e12a58d06eaabb59abfe3499411bb27f` |
+| `SuperMacro/SM_Common.lua` | 11681 | `885ed064483c599d5e8b66a857f8fff3` |
+| `SuperMacro/SuperMacro.lua` | 54922 | `1ca94fe0a680fa9e9d9ce0bd883a6def` |
+
 ## 2026-12-27 — superpower v46 维护构建（SPPosition v4）
 
 ### 变更
