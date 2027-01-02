@@ -438,6 +438,28 @@
                 </Scripts>
             </Slider>
 
+            <Slider name="SuperMacroOptionsFrameEditBox4" inherits="OptionsSliderTemplate">
+                <Size>
+                    <AbsDimension x="180" y="16"/>
+                </Size>
+                <Anchors>
+                    <Anchor point="TOP" relativeTo="SuperMacroOptionsFrameEditBox3" relativePoint="BOTTOM">
+                        <Offset>
+                            <AbsDimension x="0" y="-10"/>
+                        </Offset>
+                    </Anchor>
+                </Anchors>
+                <Scripts>
+                    <OnValueChanged>
+                    	this = self;
+                        if ( SM_VARS ) then
+                            SM_VARS.spellQueueWindow = this:GetValue()
+                            SuperMacroOptions_RefreshQueueText(this);
+                        end
+                    </OnValueChanged>
+                </Scripts>
+            </Slider>
+
             
             <Button name="$parentColorSwatch1">
                 <Size>

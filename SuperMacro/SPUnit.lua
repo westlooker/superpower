@@ -68,8 +68,8 @@ function UX.position(unit)
     return P.Position(unit or "player")
 end
 
-function UX.facing()
-    return P.Facing()
+function UX.facing(unit)
+    return P.Facing(unit)
 end
 
 function UX.isOutdoors()

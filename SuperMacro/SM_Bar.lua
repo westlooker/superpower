@@ -87,7 +87,14 @@ end
 
 local function isForced(pid)
     local fm = forceMapOf(playerKey(), false)
-    return ( fm and fm[pid] ) and true or false
+    if ( not ( fm and fm[pid] ) ) then return false end
+    local map = SB.mapRef or SB.Map()
+    local name = map[pid]
+    if ( not ( SM_SUPER and name and SM_SUPER[name] ) ) then
+        fm[pid] = nil
+        return false
+    end
+    return true
 end
 
 local function setForced(pid, v)
@@ -1318,11 +1325,22 @@ function SB.Refresh(silent)
     for pid, name in pairs(map) do
         if ( not superExists(name) ) then
             map[pid] = nil
+            setForced(pid, nil)
+            setSlotBtn(pid, nil)
         elseif ( nativeHasAction(pid) and not isForced(pid) ) then
             dbg("native action on bound slot " .. tostring(pid) .. " -> unbind")
             map[pid] = nil
+            setForced(pid, nil)
             setSlotBtn(pid, nil)
         end
+    end
+    local fm0 = forceMapOf(playerKey(), false)
+    if ( fm0 ) then
+        local stale = {}
+        for pid in pairs(fm0) do
+            if ( not map[pid] ) then stale[table.getn(stale) + 1] = pid end
+        end
+        for i = 1, table.getn(stale) do fm0[stale[i]] = nil end
     end
     local active = {}
     for pid, name in pairs(map) do
@@ -1391,6 +1409,8 @@ function SB.DropOnButton(btn, d)
     if ( targetName and not superExists(targetName) ) then
         targetName = nil
         map[pid] = nil
+        setForced(pid, nil)
+        setSlotBtn(pid, nil)
     end
     if ( targetName ) then
         map[pid] = d.name
@@ -1414,7 +1434,16 @@ function SB.DropOnButton(btn, d)
             deleteCursor()
         end
         if ( nativeHasAction(pid) ) then
-            dbg("slot " .. tostring(pid) .. " (" .. tostring(bn) .. ") has a native action that cannot be cleared")
+            dbg("slot " .. tostring(pid) .. " (" .. tostring(bn) .. ") has a native action that cannot be cleared -> force overlay")
+            if ( from ) then
+                map[from] = nil
+                setForced(from, nil)
+                setSlotBtn(from, nil)
+            end
+            map[pid] = d.name
+            setForced(pid, true)
+            setSlotBtn(pid, bn)
+            SB.Refresh()
             return
         end
     end

@@ -144,6 +144,8 @@ local function SuperMacroEnsureSavedTables()
     if ( type(SM_ACTION_SPELL) ~= "table" ) then SM_ACTION_SPELL = {}; end
     if ( type(SM_ACTION_SPELL.regular) ~= "table" ) then SM_ACTION_SPELL.regular = {}; end
     if ( type(SM_ACTION_SPELL.super) ~= "table" ) then SM_ACTION_SPELL.super = {}; end
+    -- 旧的删除墓碑方案已废弃（根因是客户端服务器同步覆盖本地宏缓存），清掉存档残留字段
+    if ( SM_VARS.deletedMacros ) then SM_VARS.deletedMacros = nil; end
 end
 
 local function SuperMacroEnsureOrdered()
@@ -153,6 +155,8 @@ local function SuperMacroEnsureOrdered()
         SM_ORDERED_DIRTY = nil;
     end
 end
+SuperMacroMarkOrderedDirty = SuperMacroMarkOrderedDirty;
+SuperMacroEnsureOrdered = SuperMacroEnsureOrdered;
 
 local function SuperMacroGetPlayerKey()
     return UnitName("player").." of "..GetRealmName();
@@ -1402,12 +1406,36 @@ function DeleteSuperMacro( macro )
     local id=macro;
     if ( type(macro)=="number" ) then macro=GetOrderedSuperMacroInfo(macro);
     else id=GetOrderedSuperMacro(macro); end
+    if ( not macro ) then return; end
 
     SM_UpdateActionSpell(macro, "super", nil);
     SuperMacro_UpdateAction(macro, nil);
     SM_SUPER[macro]=nil;
+    -- 清掉动作条绑定/槽位映射/force 标记里对已删宏的引用
+    if ( type(SM_ACTION_SUPER) == "table" ) then
+        for pk, map in pairs(SM_ACTION_SUPER) do
+            if ( type(map) == "table" ) then
+                for pid, n in pairs(map) do
+                    if ( n == macro ) then map[pid] = nil; end
+                end
+                if ( type(SM_VARS) == "table" and type(SM_VARS.smbarForce) == "table" and type(SM_VARS.smbarForce[pk]) == "table" ) then
+                    local fm = SM_VARS.smbarForce[pk];
+                    for pid in pairs(fm) do
+                        if ( not map[pid] ) then fm[pid] = nil; end
+                    end
+                end
+                if ( type(SM_VARS) == "table" and type(SM_VARS.smbarSlotBtn) == "table" and type(SM_VARS.smbarSlotBtn[pk]) == "table" ) then
+                    local bm = SM_VARS.smbarSlotBtn[pk];
+                    for pid in pairs(bm) do
+                        if ( not map[pid] ) then bm[pid] = nil; end
+                    end
+                end
+            end
+        end
+    end
     SuperMacroMarkOrderedDirty();
     SuperMacroEnsureOrdered();
+    if ( SuperMacroBar and SuperMacroBar.Refresh ) then pcall(SuperMacroBar.Refresh); end
     if ( GetNumSuperMacros()==0 ) then id=nil;
     else id=id>1 and id-1 or 1; end
     SuperMacroFrame_SelectSuperMacro(id);
@@ -1447,7 +1475,9 @@ function SM_UpdateActionSpell( macroname, macrotype, body)
 
         for i = 1, GetNumSuperMacros() do
             local name, _, body = GetOrderedSuperMacroInfo(i);
-            SM_UpdateActionSpell(name, "super", body);
+            if ( name ) then
+                SM_UpdateActionSpell(name, "super", body);
+            end
         end
         return;
     end

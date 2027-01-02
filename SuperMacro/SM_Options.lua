@@ -14,6 +14,7 @@ SuperMacroOptionsFrameEditBoxes = { };
 SuperMacroOptionsFrameEditBoxes["SM_WINDOW_WIDTH"] = { index = 1, var = "windowWidth"};
 SuperMacroOptionsFrameEditBoxes["SM_WINDOW_HEIGHT"] = { index = 2, var = "windowHeight"};
 SuperMacroOptionsFrameEditBoxes["SM_EDITBOX_FONT_SIZE"] = { index = 3, var = "editBoxFontSize"};
+SuperMacroOptionsFrameEditBoxes["SM_SPELL_QUEUE_WINDOW"] = { index = 4, var = "spellQueueWindow"};
 
 local function SMOptionsSetWhiteText(fs)
     if ( not fs ) then return end
@@ -41,9 +42,34 @@ local function SMOptionsHideSliderText(slider)
         key = "SM_WINDOW_WIDTH"
     elseif ( name == "SuperMacroOptionsFrameEditBox3" ) then
         key = "SM_EDITBOX_FONT_SIZE"
+    elseif ( name == "SuperMacroOptionsFrameEditBox4" ) then
+        key = "SM_SPELL_QUEUE_WINDOW"
     end
     if ( getglobal(key) ) then label:SetText(TEXT(getglobal(key))) end
     SMOptionsSetWhiteText(label)
+end
+
+SMOptionsQueueWindowMax = 400
+
+function SuperMacroOptions_RefreshQueueText(slider)
+    if ( not slider or not slider.GetName ) then return end
+    local name = slider:GetName()
+    if ( not name ) then return end
+    local val = getglobal(name.."Value")
+    if ( not val ) then
+        val = slider:CreateFontString(name.."Value", "OVERLAY")
+        if ( val ) then
+            local path = ( STANDARD_TEXT_FONT and STANDARD_TEXT_FONT ~= "" ) and STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+            if ( not pcall(val.SetFont, val, path, 11) ) then pcall(val.SetFont, val, "Fonts\\FRIZQT__.TTF", 11) end
+            if ( val.SetShadowOffset ) then val:SetShadowOffset(0, 0) end
+            val:SetPoint("LEFT", slider, "RIGHT", 8, 0)
+            val:SetTextColor(1, 1, 1)
+        end
+    end
+    if ( val ) then
+        local v = math.floor((slider:GetValue() or 0) + 0.5)
+        val:SetText(tostring(v).." ms")
+    end
 end
 
 function SuperMacroOptionsFrame_OnShow()
@@ -130,6 +156,24 @@ function SuperMacroOptionsFrame_OnShow()
         fontSlider:SetValue(SM_VARS.editBoxFontSize or 10)
         SMOptionsHideSliderText(fontSlider)
     end
+
+    local qSlider = getglobal("SuperMacroOptionsFrameEditBox4")
+    if ( qSlider and qSlider.SetMinMaxValues ) then
+        local cur = 400
+        if ( type(GetSpellQueueWindow) == "function" ) then
+            local ok, v = pcall(GetSpellQueueWindow)
+            if ( ok and tonumber(v) ) then cur = tonumber(v) end
+        end
+        local qmax = ( tonumber(SMOptionsQueueWindowMax) or 400 )
+        if ( qmax < 0 ) then qmax = 400 end
+        if ( cur > qmax ) then cur = qmax end
+        qSlider:SetMinMaxValues(0, qmax)
+        qSlider:SetValueStep(10)
+        if ( qSlider.SetObeyStepOnDrag ) then pcall(qSlider.SetObeyStepOnDrag, qSlider, true) end
+        qSlider:SetValue(cur)
+        SMOptionsHideSliderText(qSlider)
+        SuperMacroOptions_RefreshQueueText(qSlider)
+    end
 end
 
 function SuperMacroOptionsFrame_SaveSettings()
@@ -143,6 +187,19 @@ function SuperMacroOptionsFrame_SaveSettings()
     if ( width and width > 0 ) then SM_VARS.windowWidth = width end
     if ( height and height > 0 ) then SM_VARS.windowHeight = height end
     if ( font and font >= 6 and font <= 32 ) then SM_VARS.editBoxFontSize = font end
+
+    local qSlider = getglobal("SuperMacroOptionsFrameEditBox4")
+    if ( qSlider and qSlider.GetValue and type(SetCVar) == "function" ) then
+        local qmax = ( tonumber(SMOptionsQueueWindowMax) or 400 )
+        local qv = math.floor((qSlider:GetValue() or 0) + 0.5)
+        if ( qv < 0 ) then qv = 0 elseif ( qv > qmax ) then qv = qmax end
+        pcall(SetCVar, "SpellQueueWindow", qv)
+        if ( type(GetSpellQueueWindow) == "function" ) then
+            local okg, real = pcall(GetSpellQueueWindow)
+            if ( okg and tonumber(real) ) then qv = tonumber(real) end
+        end
+        SM_VARS.spellQueueWindow = qv
+    end
 
     for _, v in pairs(SuperMacroOptionsFrameCheckButtons) do
         local btn = getglobal("SuperMacroOptionsFrameCheckButton"..v.index)
@@ -159,6 +216,7 @@ function SuperMacroOptionsFrame_SaveSettings()
     if ( wSlider and wSlider.SetValue ) then wSlider:SetValue(SM_VARS.windowWidth) end
     if ( hSlider and hSlider.SetValue ) then hSlider:SetValue(SM_VARS.windowHeight) end
     if ( fontSlider and fontSlider.SetValue ) then fontSlider:SetValue(SM_VARS.editBoxFontSize) end
+    if ( qSlider and qSlider.SetValue and SM_VARS.spellQueueWindow ) then qSlider:SetValue(SM_VARS.spellQueueWindow) end
 
     if ( DEFAULT_CHAT_FRAME ) then
         DEFAULT_CHAT_FRAME:AddMessage("|cffd7b54a超级宏|r 设置已保存");

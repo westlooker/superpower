@@ -38,6 +38,17 @@ if GetLocale() == "zhCN" then
     SM_WINDOW_HEIGHT = "窗口高度"
     SM_WINDOW_WIDTH = "窗口宽度"
     SM_EDITBOX_FONT_SIZE = "字体大小"
+    SM_SPELL_QUEUE_WINDOW = "法术队列窗口(毫秒)"
+    SM_SCRM_BADGE = "SCRM 已开启"
+    SM_FOCUS_SET = "焦点已设为：%s";
+    SM_FOCUS_CLEARED = "焦点已清除";
+    SM_FOCUS_NO_TARGET = "没有可设为焦点的目标";
+    SM_FOCUS_NO_FOCUS = "当前没有焦点（先用 /focus 设置）";
+    SM_FOCUS_TOOLTIP = "焦点";
+    SM_FOCUS_HINT_1 = "左键：选中焦点";
+    SM_FOCUS_HINT_2 = "右键：清除焦点";
+    SM_FOCUS_HINT_3 = "Shift+拖动：移动框体";
+    SM_FOCUS_USAGE = "用法：/focus [mouseover] 设焦点；/clearfocus 清除；/targetfocus 选回焦点";
     SM_SMBAR_DEBUG = "动作条调试日志"
 
     SM_COLOR_PICKER_TITLE = "选择打印颜色";
@@ -185,6 +196,17 @@ else
     SM_WINDOW_HEIGHT = "Main window height"
     SM_WINDOW_WIDTH = "Main window width"
     SM_EDITBOX_FONT_SIZE = "Script editbox text font size"
+    SM_SPELL_QUEUE_WINDOW = "Spell queue window (ms)"
+    SM_SCRM_BADGE = "SCRM enabled"
+    SM_FOCUS_SET = "Focus set: %s";
+    SM_FOCUS_CLEARED = "Focus cleared";
+    SM_FOCUS_NO_TARGET = "No target to set as focus";
+    SM_FOCUS_NO_FOCUS = "No focus set (use /focus)";
+    SM_FOCUS_TOOLTIP = "Focus";
+    SM_FOCUS_HINT_1 = "Left-click: target focus";
+    SM_FOCUS_HINT_2 = "Right-click: clear focus";
+    SM_FOCUS_HINT_3 = "Shift+drag: move frame";
+    SM_FOCUS_USAGE = "Usage: /focus [mouseover] | /clearfocus | /targetfocus";
     SM_SMBAR_DEBUG = "Action bar debug log"
 
     SM_COLOR_PICKER_TITLE = "Print color";

@@ -20,3 +20,5 @@ SpellDBC.lua
 Compat.lua
 SPPosition.lua
 SPUnit.lua
+SM_SCRM.lua
+SM_Focus.lua

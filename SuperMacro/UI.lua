@@ -631,6 +631,7 @@ end
 local function install()
     installSkin()
     installHandlers()
+    if ( SuperMacro_RefreshSCRMBadge ) then pcall(SuperMacro_RefreshSCRMBadge) end
 end
 
 local f = CreateFrame("Frame")
